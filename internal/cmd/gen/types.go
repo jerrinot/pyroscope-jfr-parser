@@ -48,6 +48,7 @@ var (
 	T_WALL_CLOCK_SAMPLE       = def.TypeID(118)
 	T_MALLOC                  = def.TypeID(119)
 	T_FREE                    = def.TypeID(120)
+	T_SPAN                    = def.TypeID(123)
 	T_ANNOTATION              = def.TypeID(200)
 	T_LABEL                   = def.TypeID(201)
 	T_CATEGORY                = def.TypeID(202)
@@ -582,6 +583,19 @@ var Type_profiler_Malloc = def.Class{
 		{Name: "stackTrace", Type: T_STACK_TRACE, ConstantPool: true},
 		{Name: "address", Type: T_LONG, ConstantPool: false},
 		{Name: "size", Type: T_LONG, ConstantPool: false},
+	},
+}
+
+// Type_profiler_Span is the async-profiler 4.5+ span event: a [startTime, startTime+duration]
+// interval on eventThread, labeled with a tag. Spans have no stack trace.
+var Type_profiler_Span = def.Class{
+	Name: "profiler.Span",
+	ID:   T_SPAN,
+	Fields: []def.Field{
+		{Name: "startTime", Type: T_LONG, ConstantPool: false},
+		{Name: "duration", Type: T_LONG, ConstantPool: false},
+		{Name: "eventThread", Type: T_THREAD, ConstantPool: true},
+		{Name: "tag", Type: T_STRING, ConstantPool: true},
 	},
 }
 

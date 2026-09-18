@@ -69,6 +69,7 @@ func main() {
 	write("types/wall_clock_sample.go", generate(&Type_profiler_WallClockSample, options{}))
 	write("types/malloc.go", generate(&Type_profiler_Malloc, options{}))
 	write("types/free.go", generate(&Type_profiler_Free, options{}))
+	write("types/span.go", generate(&Type_profiler_Span, options{}))
 	write("types/allocation_in_new_tlab.go", generate(&Type_jdk_ObjectAllocationInNewTLAB, options{}))
 	write("types/allocation_outside_tlab.go", generate(&Type_jdk_ObjectAllocationOutsideTLAB, options{}))
 	write("types/allocation_sample.go", generate(&Type_jdk_ObjectAllocationSample, options{}))
@@ -129,6 +130,8 @@ func TypeForCPoolID(ID def.TypeID) *def.Class {
 		return &Type_jdk_types_ClassLoader
 	case T_STACK_FRAME:
 		return &Type_jdk_types_StackFrame
+	case T_STRING:
+		return &Type_java_lang_String
 	default:
 		panic("unknown type " + TypeID2Sym(ID))
 	}
@@ -409,9 +412,11 @@ func generateBindLoop(typ *def.Class, bindName string, nestedAllowed bool) strin
 	return res
 }
 
+// fieldsHas reports whether an inline (non constant pool) field of the given type exists.
+// Constant pool fields are bound as references, e.g. StringRef, not as the value type.
 func fieldsHas(fs []def.Field, tString def.TypeID) bool {
 	for _, f := range fs {
-		if f.Type == tString {
+		if f.Type == tString && !f.ConstantPool {
 			return true
 		}
 	}

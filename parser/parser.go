@@ -53,6 +53,7 @@ type Parser struct {
 	WallClockSample             types2.WallClockSample
 	Malloc                      types2.Malloc
 	Free                        types2.Free
+	Span                        types2.Span
 	ObjectAllocationInNewTLAB   types2.ObjectAllocationInNewTLAB
 	ObjectAllocationOutsideTLAB types2.ObjectAllocationOutsideTLAB
 	ObjectAllocationSample      types2.ObjectAllocationSample
@@ -96,6 +97,7 @@ type Parser struct {
 	bindWallClockSample       *types2.BindWallClockSample
 	bindMalloc                *types2.BindMalloc
 	bindFree                  *types2.BindFree
+	bindSpan                  *types2.BindSpan
 }
 
 func NewParser(buf []byte, options Options) *Parser {
@@ -174,6 +176,17 @@ func (p *Parser) ParseEvent() (def.TypeID, error) {
 				continue
 			}
 			_, err := p.Free.Parse(p.buf[p.pos:], p.bindFree, &p.TypeMap)
+			if err != nil {
+				return 0, err
+			}
+			p.pos = pp + int(size)
+			return ttyp, nil
+		case p.TypeMap.T_SPAN:
+			if p.bindSpan == nil {
+				p.pos = pp + int(size) // skip
+				continue
+			}
+			_, err := p.Span.Parse(p.buf[p.pos:], p.bindSpan, &p.TypeMap)
 			if err != nil {
 				return 0, err
 			}
@@ -587,6 +600,7 @@ func (p *Parser) checkTypes() error {
 
 	typeMalloc := p.TypeMap.NameMap["profiler.Malloc"]
 	typeFree := p.TypeMap.NameMap["profiler.Free"]
+	typeSpan := p.TypeMap.NameMap["profiler.Span"]
 
 	if typeExecutionSample != nil {
 		p.TypeMap.T_EXECUTION_SAMPLE = typeExecutionSample.ID
@@ -616,6 +630,14 @@ func (p *Parser) checkTypes() error {
 	} else {
 		p.TypeMap.T_FREE = -1
 		p.bindFree = nil
+	}
+
+	if typeSpan != nil {
+		p.TypeMap.T_SPAN = typeSpan.ID
+		p.bindSpan = types2.NewBindSpan(typeSpan, &p.TypeMap)
+	} else {
+		p.TypeMap.T_SPAN = -1
+		p.bindSpan = nil
 	}
 
 	if typeAllocInNewTLAB != nil {

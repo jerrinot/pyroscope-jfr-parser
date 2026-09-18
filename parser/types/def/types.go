@@ -40,6 +40,7 @@ type TypeMap struct {
 	T_INITIAL_SYSTEM_PROPERTY TypeID
 	T_MALLOC                  TypeID
 	T_FREE                    TypeID
+	T_SPAN                    TypeID
 
 	ISO8859_1Decoder *encoding.Decoder
 }
