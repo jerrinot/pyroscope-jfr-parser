@@ -29,6 +29,7 @@ var (
 	T_PACKAGE                 = def.TypeID(29)
 	T_SYMBOL                  = def.TypeID(30)
 	T_LOG_LEVEL               = def.TypeID(31)
+	T_USER_EVENT_TYPE         = def.TypeID(34)
 	T_EVENT                   = def.TypeID(100)
 	T_EXECUTION_SAMPLE        = def.TypeID(101)
 	T_ALLOC_IN_NEW_TLAB       = def.TypeID(102)
@@ -49,6 +50,7 @@ var (
 	T_MALLOC                  = def.TypeID(119)
 	T_FREE                    = def.TypeID(120)
 	T_SPAN                    = def.TypeID(123)
+	T_USER_EVENT              = def.TypeID(124)
 	T_ANNOTATION              = def.TypeID(200)
 	T_LABEL                   = def.TypeID(201)
 	T_CATEGORY                = def.TypeID(202)
@@ -105,6 +107,8 @@ func TypeID2Sym(id def.TypeID) string {
 		return "T_PACKAGE"
 	case T_SYMBOL:
 		return "T_SYMBOL"
+	case T_USER_EVENT_TYPE:
+		return "T_USER_EVENT_TYPE"
 	case T_LOG_LEVEL:
 		return "T_LOG_LEVEL"
 	case T_EVENT:
@@ -596,6 +600,25 @@ var Type_profiler_Span = def.Class{
 		{Name: "duration", Type: T_LONG, ConstantPool: false},
 		{Name: "eventThread", Type: T_THREAD, ConstantPool: true},
 		{Name: "tag", Type: T_STRING, ConstantPool: true},
+	},
+}
+
+var Type_profiler_types_UserEventType = def.Class{
+	Name: "profiler.types.UserEventType",
+	ID:   T_USER_EVENT_TYPE,
+	Fields: []def.Field{
+		{Name: "name", Type: T_STRING},
+	},
+}
+
+var Type_profiler_UserEvent = def.Class{
+	Name: "profiler.UserEvent",
+	ID:   T_USER_EVENT,
+	Fields: []def.Field{
+		{Name: "startTime", Type: T_LONG},
+		{Name: "eventThread", Type: T_THREAD, ConstantPool: true},
+		{Name: "type", Type: T_USER_EVENT_TYPE, ConstantPool: true},
+		{Name: "data", Type: T_STRING},
 	},
 }
 

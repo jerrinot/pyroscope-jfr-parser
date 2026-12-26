@@ -115,6 +115,10 @@ func (p *Parser) readConstants(c *def.Class) error {
 		o, err := p.LogLevels.Parse(p.buf[p.pos:], p.bindLogLevel, &p.TypeMap)
 		p.pos += o
 		return err
+	case "profiler.types.UserEventType":
+		o, err := p.UserEventTypes.Parse(p.buf[p.pos:], p.bindUserEventType, &p.TypeMap)
+		p.pos += o
+		return err
 	case "jdk.types.StackTrace":
 		o, err := p.Stacktrace.Parse(p.buf[p.pos:], p.bindStackTrace, p.bindStackFrame, &p.TypeMap)
 		p.pos += o

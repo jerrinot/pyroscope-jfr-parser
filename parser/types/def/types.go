@@ -15,15 +15,16 @@ type TypeMap struct {
 	T_FLOAT   TypeID
 	T_BOOLEAN TypeID
 
-	T_CLASS        TypeID
-	T_THREAD       TypeID
-	T_FRAME_TYPE   TypeID
-	T_THREAD_STATE TypeID
-	T_STACK_TRACE  TypeID
-	T_METHOD       TypeID
-	T_PACKAGE      TypeID
-	T_SYMBOL       TypeID
-	T_LOG_LEVEL    TypeID
+	T_CLASS           TypeID
+	T_THREAD          TypeID
+	T_FRAME_TYPE      TypeID
+	T_THREAD_STATE    TypeID
+	T_STACK_TRACE     TypeID
+	T_METHOD          TypeID
+	T_PACKAGE         TypeID
+	T_SYMBOL          TypeID
+	T_LOG_LEVEL       TypeID
+	T_USER_EVENT_TYPE TypeID
 
 	T_STACK_FRAME  TypeID
 	T_CLASS_LOADER TypeID
@@ -41,6 +42,7 @@ type TypeMap struct {
 	T_MALLOC                  TypeID
 	T_FREE                    TypeID
 	T_SPAN                    TypeID
+	T_USER_EVENT              TypeID
 
 	ISO8859_1Decoder *encoding.Decoder
 }

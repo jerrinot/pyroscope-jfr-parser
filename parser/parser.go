@@ -35,25 +35,28 @@ type SymbolProcessor func(ref *types2.SymbolList)
 type Options struct {
 	ChunkSizeLimit  int
 	SymbolProcessor SymbolProcessor
+	SkipUserEvents  bool // Skip profiler.UserEvent payloads for sample-only queries.
 }
 
 type Parser struct {
-	FrameTypes   types2.FrameTypeList
-	ThreadStates types2.ThreadStateList
-	Threads      types2.ThreadList
-	Classes      types2.ClassList
-	Methods      types2.MethodList
-	Packages     types2.PackageList
-	Symbols      types2.SymbolList
-	LogLevels    types2.LogLevelList
-	Stacktrace   types2.StackTraceList
-	Strings      types2.StringList
+	FrameTypes     types2.FrameTypeList
+	ThreadStates   types2.ThreadStateList
+	Threads        types2.ThreadList
+	Classes        types2.ClassList
+	Methods        types2.MethodList
+	Packages       types2.PackageList
+	Symbols        types2.SymbolList
+	LogLevels      types2.LogLevelList
+	Stacktrace     types2.StackTraceList
+	Strings        types2.StringList
+	UserEventTypes types2.UserEventTypeList
 
 	ExecutionSample             types2.ExecutionSample
 	WallClockSample             types2.WallClockSample
 	Malloc                      types2.Malloc
 	Free                        types2.Free
 	Span                        types2.Span
+	UserEvent                   types2.UserEvent
 	ObjectAllocationInNewTLAB   types2.ObjectAllocationInNewTLAB
 	ObjectAllocationOutsideTLAB types2.ObjectAllocationOutsideTLAB
 	ObjectAllocationSample      types2.ObjectAllocationSample
@@ -72,17 +75,18 @@ type Parser struct {
 
 	TypeMap def.TypeMap
 
-	bindFrameType   *types2.BindFrameType
-	bindThreadState *types2.BindThreadState
-	bindThread      *types2.BindThread
-	bindClass       *types2.BindClass
-	bindMethod      *types2.BindMethod
-	bindPackage     *types2.BindPackage
-	bindSymbol      *types2.BindSymbol
-	bindLogLevel    *types2.BindLogLevel
-	bindStackFrame  *types2.BindStackFrame
-	bindStackTrace  *types2.BindStackTrace
-	bindString      *types2.BindString
+	bindFrameType     *types2.BindFrameType
+	bindThreadState   *types2.BindThreadState
+	bindThread        *types2.BindThread
+	bindClass         *types2.BindClass
+	bindMethod        *types2.BindMethod
+	bindPackage       *types2.BindPackage
+	bindSymbol        *types2.BindSymbol
+	bindLogLevel      *types2.BindLogLevel
+	bindStackFrame    *types2.BindStackFrame
+	bindStackTrace    *types2.BindStackTrace
+	bindString        *types2.BindString
+	bindUserEventType *types2.BindUserEventType
 
 	bindExecutionSample *types2.BindExecutionSample
 
@@ -98,6 +102,7 @@ type Parser struct {
 	bindMalloc                *types2.BindMalloc
 	bindFree                  *types2.BindFree
 	bindSpan                  *types2.BindSpan
+	bindUserEvent             *types2.BindUserEvent
 }
 
 func NewParser(buf []byte, options Options) *Parser {
@@ -180,6 +185,21 @@ func (p *Parser) ParseEvent() (def.TypeID, error) {
 				return 0, err
 			}
 			p.pos = pp + int(size)
+			return ttyp, nil
+		case p.TypeMap.T_USER_EVENT:
+			end := pp + int(size)
+			if p.pos > end || end > len(p.buf) {
+				return 0, io.ErrUnexpectedEOF
+			}
+			if p.options.SkipUserEvents || p.bindUserEvent == nil {
+				p.pos = end
+				continue
+			}
+			_, err := p.UserEvent.Parse(p.buf[p.pos:end], p.bindUserEvent, &p.TypeMap)
+			if err != nil {
+				return 0, err
+			}
+			p.pos = end
 			return ttyp, nil
 		case p.TypeMap.T_SPAN:
 			if p.bindSpan == nil {
@@ -632,6 +652,21 @@ func (p *Parser) checkTypes() error {
 		p.bindFree = nil
 	}
 
+	if pool := p.TypeMap.NameMap["profiler.types.UserEventType"]; pool != nil {
+		p.TypeMap.T_USER_EVENT_TYPE = pool.ID
+		p.bindUserEventType = types2.NewBindUserEventType(pool, &p.TypeMap)
+	} else {
+		p.TypeMap.T_USER_EVENT_TYPE = -1
+		p.bindUserEventType = nil
+	}
+	if event := p.TypeMap.NameMap["profiler.UserEvent"]; event != nil && p.bindUserEventType != nil {
+		p.TypeMap.T_USER_EVENT = event.ID
+		p.bindUserEvent = types2.NewBindUserEvent(event, &p.TypeMap)
+	} else {
+		p.TypeMap.T_USER_EVENT = -1
+		p.bindUserEvent = nil
+	}
+
 	if typeSpan != nil {
 		p.TypeMap.T_SPAN = typeSpan.ID
 		p.bindSpan = types2.NewBindSpan(typeSpan, &p.TypeMap)
@@ -711,5 +746,6 @@ func (p *Parser) checkTypes() error {
 	p.LogLevels.Reset()
 	p.Stacktrace.Reset()
 	p.Strings.Reset()
+	p.UserEventTypes.Reset()
 	return nil
 }

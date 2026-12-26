@@ -70,6 +70,8 @@ func main() {
 	write("types/malloc.go", generate(&Type_profiler_Malloc, options{}))
 	write("types/free.go", generate(&Type_profiler_Free, options{}))
 	write("types/span.go", generate(&Type_profiler_Span, options{}))
+	write("types/user_event_type.go", generate(&Type_profiler_types_UserEventType, options{cpool: true}))
+	write("types/user_event.go", generate(&Type_profiler_UserEvent, options{}))
 	write("types/allocation_in_new_tlab.go", generate(&Type_jdk_ObjectAllocationInNewTLAB, options{}))
 	write("types/allocation_outside_tlab.go", generate(&Type_jdk_ObjectAllocationOutsideTLAB, options{}))
 	write("types/allocation_sample.go", generate(&Type_jdk_ObjectAllocationSample, options{}))
@@ -122,6 +124,8 @@ func TypeForCPoolID(ID def.TypeID) *def.Class {
 		return &Type_jdk_types_Package
 	case T_SYMBOL:
 		return &Type_jdk_types_Symbol
+	case T_USER_EVENT_TYPE:
+		return &Type_profiler_types_UserEventType
 	case T_LOG_LEVEL:
 		return &Type_profiler_types_LogLevel
 	case T_STACK_TRACE:
@@ -233,7 +237,7 @@ func generate(typ *def.Class, opt options) string {
 		}
 	}
 	if typ.Name == "java.lang.String" {
-		res += emitString()
+		res += emitString(false)
 		res += "		bind.Temp.String = s_\n"
 	} else {
 		res += generateBindLoop(typ, "bind", true)
@@ -303,7 +307,7 @@ func generateBindLoop(typ *def.Class, bindName string, nestedAllowed bool) strin
 
 	res += fmt.Sprintf("		switch %sFieldTypeID {\n", bindName)
 	res += fmt.Sprintf("		case  typeMap.T_STRING:\n")
-	res += emitString()
+	res += emitString(typ.ID == T_USER_EVENT)
 	if fieldsHas(fs, T_STRING) {
 		res += fmt.Sprintf("			if %s.Fields[%sFieldIndex].string != nil {\n", bindName, bindName)
 		res += fmt.Sprintf("				*%s.Fields[%sFieldIndex].string = s_\n", bindName, bindName)
@@ -389,7 +393,7 @@ func generateBindLoop(typ *def.Class, bindName string, nestedAllowed bool) strin
 	res += fmt.Sprintf("					if %sFieldType.Fields[%sskipFieldIndex].ConstantPool {\n", bindName, bindName)
 	res += emitReadI32()
 	res += fmt.Sprintf("					} else if %sSkipFieldType == typeMap.T_STRING{\n", bindName)
-	res += emitString()
+	res += emitString(false)
 	res += fmt.Sprintf("					} else if %sSkipFieldType == typeMap.T_INT {\n", bindName)
 	res += emitReadI32()
 	res += fmt.Sprintf("					} else if %sSkipFieldType == typeMap.T_FLOAT {\n", bindName)
@@ -522,7 +526,7 @@ func generateBinding(typ *def.Class, opt options) string {
 	return res
 }
 
-func emitString() string {
+func emitString(raw bool) string {
 	res := "s_ = \"\"\n"
 	res += "if pos >= l {\n"
 	res += "	return 0, io.ErrUnexpectedEOF\n"
@@ -536,7 +540,13 @@ func emitString() string {
 	res += "case 1:\n"
 	res += "	break\n"
 
-	res += "case 3:\n"
+	// async-profiler stores the caller's bytes in UserEvent.data using the
+	// Latin-1 tag. Transcoding would corrupt UTF-8 and binary payloads.
+	if raw {
+		res += "case 3, 5:\n"
+	} else {
+		res += "case 3:\n"
+	}
 	res += emitReadI32()
 	res += "	if pos+int(v32_) > l {\n"
 	res += "		return 0, io.ErrUnexpectedEOF\n"
@@ -545,25 +555,27 @@ func emitString() string {
 	res += "	s_ = *(*string)(unsafe.Pointer(&bs))\n"
 	res += "	pos += int(v32_)\n"
 
-	res += "case 5:\n"
-	res += emitReadI32()
-	res += "	if pos+int(v32_) > l {\n"
-	res += "		return 0, io.ErrUnexpectedEOF\n"
-	res += "	}\n"
-	res += "	bs := data[pos : pos+int(v32_)]\n"
-	res += "	bs, _ = typeMap.ISO8859_1Decoder.Bytes(bs)\n"
-	res += "	s_ = *(*string)(unsafe.Pointer(&bs))\n"
-	res += "	pos += int(v32_)\n"
+	if !raw {
+		res += "case 5:\n"
+		res += emitReadI32()
+		res += "	if pos+int(v32_) > l {\n"
+		res += "		return 0, io.ErrUnexpectedEOF\n"
+		res += "	}\n"
+		res += "	bs := data[pos : pos+int(v32_)]\n"
+		res += "	bs, _ = typeMap.ISO8859_1Decoder.Bytes(bs)\n"
+		res += "	s_ = *(*string)(unsafe.Pointer(&bs))\n"
+		res += "	pos += int(v32_)\n"
 
-	res += "case 4:\n"
-	res += emitReadI32()
-	res += "	bl := int(v32_)\n"
-	res += "	buf := make([]rune,bl)\n"
-	res += "	for i := 0; i < bl; i++ {\n"
-	res += emitReadI32()
-	res += "		buf[i] = rune(v32_)\n"
-	res += "	}\n"
-	res += "	s_ = string(buf)\n"
+		res += "case 4:\n"
+		res += emitReadI32()
+		res += "	bl := int(v32_)\n"
+		res += "	buf := make([]rune,bl)\n"
+		res += "	for i := 0; i < bl; i++ {\n"
+		res += emitReadI32()
+		res += "		buf[i] = rune(v32_)\n"
+		res += "	}\n"
+		res += "	s_ = string(buf)\n"
+	}
 	res += "default:\n"
 	res += "	return 0, fmt.Errorf(\"unknown string type %d at %d\", b_, pos)\n"
 	res += "}\n"
